@@ -362,7 +362,7 @@ async function submitUpload(event) {
   if (state.uploading || state.files.length === 0 || validationError()) return;
 
   const token = $("token-input").value.trim();
-  if (token) sessionStorage.setItem(TOKEN_KEY, token);
+  if (token) localStorage.setItem(TOKEN_KEY, token);
 
   setUploadError(null);
   setUploading(true);
@@ -374,6 +374,7 @@ async function submitUpload(event) {
     showDone(box);
   } catch (error) {
     setUploading(false);
+    if (error.status === 401) forgetToken();
     setUploadError(error.message);
   }
 }
@@ -560,15 +561,36 @@ function applyInfo(info) {
   state.expiry = info.default_expiry;
   $("limits-hint").textContent =
     `Up to ${plural(info.max_files, "file")} · ${formatBytes(info.max_upload_size)} total`;
-  $("token-field").hidden = !info.upload_token_required;
-  $("token-input").value = sessionStorage.getItem(TOKEN_KEY) ?? "";
+  const saved = localStorage.getItem(TOKEN_KEY);
+  $("token-input").value = saved ?? "";
+  // A remembered token stays out of the way; it is asked for again only if the server rejects it.
+  $("token-field").hidden = !info.upload_token_required || Boolean(saved);
   renderExpiryOptions();
 }
 
+// Opening /#key=<token> once remembers the upload token on this device and cleans the address bar.
+function takeTokenFromLink() {
+  const match = location.hash.match(/^#key=(.+)$/);
+  if (!match) return;
+  localStorage.setItem(TOKEN_KEY, decodeURIComponent(match[1]));
+  history.replaceState(null, "", location.pathname + location.search);
+}
+
+function forgetToken() {
+  localStorage.removeItem(TOKEN_KEY);
+  $("token-input").value = "";
+  $("token-field").hidden = !state.info?.upload_token_required;
+}
+
 async function start() {
+  takeTokenFromLink();
   bindUpload();
   document.addEventListener("click", onLinkClick);
   window.addEventListener("popstate", route);
+  window.addEventListener("hashchange", () => {
+    takeTokenFromLink();
+    if (state.info) applyInfo(state.info);
+  });
   try {
     applyInfo(await api("GET", "/api/info"));
   } catch (error) {

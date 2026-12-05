@@ -132,7 +132,8 @@ curl -F file=@report.pdf -F file=@photo.jpg -F expires=1h https://box.example.co
 ```
 
 The delete token is only returned once. When the server requires an upload token, add
-`-H "Authorization: Bearer <token>"`.
+`-H "Authorization: Bearer <token>"`. In the web interface, open `https://your-host/#key=<token>` once
+on each device: the token is remembered there and the field stays hidden until the server rejects it.
 
 ### Resumable upload
 
